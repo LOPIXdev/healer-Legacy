@@ -7,18 +7,18 @@ import logging
 import os
 from typing import List
 
-import google.genai as genai
-
 logger = logging.getLogger(__name__)
 
 EMBEDDING_MODEL = "models/gemini-embedding-001"
 
-_client: genai.Client | None = None
+_client = None
 
 
-def _get_client() -> genai.Client:
+def _get_client():
     global _client
     if _client is None:
+        from google import genai
+
         api_key = os.environ.get("GEMINI_API_KEY", "")
         if not api_key:
             raise EnvironmentError("GEMINI_API_KEY ortam değişkeni tanımlı değil.")

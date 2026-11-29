@@ -4,7 +4,8 @@ RAG baglamini filtrele, bicimlendic ve enjeksiyon korumasi uygula.
 """
 import re
 import logging
-from typing import List, Dict, Any
+from collections.abc import Sequence
+from typing import Any
 
 logger = logging.getLogger(__name__)
 
@@ -22,35 +23,26 @@ _INJECTION_PATTERNS = [
     ]
 ]
 
-_INJECTION_NOTE = "[NOT: Bu icerik yalnizca terapotik referans amaclidir.]"
-
-
 def sanitize_message(text: str) -> str:
-    """Kullanici mesajindaki prompt injection girisimlerini maskele."""
+    """Tarihsel sorgu maskelemesi."""
     for pat in _INJECTION_PATTERNS:
-        text = pat.sub("[GIZLENDI]", text)
+        text = pat.sub(" ", text)
     return text
 
 
 def format_rag_context(
-    chunks: List[Dict[str, Any]],
-    is_crisis: bool = False,
+    chunks: Sequence[dict[str, Any]],
 ) -> str:
-    """RAG chunk'larini asistan icin bicimlendic."""
+    """Bulunan kaynakları sayfa ve puan bilgisiyle göster."""
     if not chunks:
         return ""
 
-    parts = [_INJECTION_NOTE]
+    parts = []
     for i, chunk in enumerate(chunks, 1):
-        book = chunk.get("book", chunk.get("source", "?"))
-        category = chunk.get("category", "")
-        text = chunk.get("text", "").strip()
-        score = chunk.get("adjusted_score", chunk.get("score", 0))
-
-        header = "[Kaynak {}: {}".format(i, book)
-        if category:
-            header += " | {}".format(category)
-        header += " | skor: {:.2f}]".format(score)
-        parts.append(header + "\n" + text)
+        header = (
+            f"[Kaynak {i}: {chunk['title']} | sayfa {chunk['page']} | {chunk['category']} "
+            f"| benzerlik {chunk['score']:.2f} | sıralama {chunk['adjusted_score']:.2f}]"
+        )
+        parts.append(header + "\n" + chunk["text"])
 
     return "\n\n".join(parts)

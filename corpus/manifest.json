@@ -1,0 +1,46 @@
+{
+  "schema_version": 1,
+  "corpus_id": "healer-egitim",
+  "corpus_version": "1",
+  "embedding_mode": "tr-token-hash-v1",
+  "embedding_dimensions": 1024,
+  "font_notice": "FONT-LICENSE.txt",
+  "documents": [
+    {
+      "document_id": "ayin-evreleri",
+      "file": "astronomi/ayin-evreleri.pdf",
+      "title": "Ayın Evreleri",
+      "author": "HEALER L1",
+      "origin": "Bu gösterim için yazılmış özgün eğitim metni",
+      "rights": "CC0-1.0",
+      "language": "tr",
+      "category": "astronomi",
+      "version": "1",
+      "eligible": true
+    },
+    {
+      "document_id": "golge-ve-tutulmalar",
+      "file": "astronomi/golge-ve-tutulmalar.pdf",
+      "title": "Gölge ve Tutulmalar",
+      "author": "HEALER L1",
+      "origin": "Bu gösterim için yazılmış özgün eğitim metni",
+      "rights": "CC0-1.0",
+      "language": "tr",
+      "category": "astronomi",
+      "version": "1",
+      "eligible": true
+    },
+    {
+      "document_id": "su-dongusu",
+      "file": "ekoloji/su-dongusu.pdf",
+      "title": "Su Döngüsü",
+      "author": "HEALER L1",
+      "origin": "Bu gösterim için yazılmış özgün eğitim metni",
+      "rights": "CC0-1.0",
+      "language": "tr",
+      "category": "ekoloji",
+      "version": "1",
+      "eligible": true
+    }
+  ]
+}
