@@ -4,6 +4,8 @@ import argparse
 import sys
 
 import config
+from rag.chat_cli import run_chat
+from rag.conversation import Conversation
 from rag.filter import format_rag_context
 from rag.ingest import ingest_all
 from rag.retriever import TOP_K, retrieve
@@ -16,6 +18,7 @@ def main(argv: list[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("ingest", help="Manifestteki PDF kaynaklarını dizinle")
     commands.add_parser("reset", help="Seçili yerel dizini boşalt")
+    commands.add_parser("chat", help="Kaynaklara dayalı yerel eğitim sohbeti")
     query = commands.add_parser("query", help="Eğitim kaynaklarında ara")
     query.add_argument("soru")
     query.add_argument("--konu", choices=config.CATEGORY_KEYWORDS, help="Bağlam kategorisi")
@@ -40,6 +43,8 @@ def main(argv: list[str] | None = None) -> int:
             reset_index(path)
             print("Yerel dizin boşaltıldı.")
             return 0
+        if args.command == "chat":
+            return run_chat(Conversation(path))
         result = retrieve(
             args.soru,
             index_path=path,

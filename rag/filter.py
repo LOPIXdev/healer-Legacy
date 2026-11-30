@@ -30,19 +30,16 @@ def sanitize_message(text: str) -> str:
     return text
 
 
-def format_rag_context(
-    chunks: Sequence[dict[str, Any]],
-) -> str:
+def format_source_header(number: int, chunk: dict[str, Any]) -> str:
+    title = "".join(character for character in chunk["title"] if character.isprintable())
+    return (
+        f"[Kaynak {number}: {title} | sayfa {chunk['page']} | {chunk['category']} "
+        f"| benzerlik {chunk['score']:.2f} | sıralama {chunk['adjusted_score']:.2f}]"
+    )
+
+
+def format_rag_context(chunks: Sequence[dict[str, Any]]) -> str:
     """Bulunan kaynakları sayfa ve puan bilgisiyle göster."""
-    if not chunks:
-        return ""
-
-    parts = []
-    for i, chunk in enumerate(chunks, 1):
-        header = (
-            f"[Kaynak {i}: {chunk['title']} | sayfa {chunk['page']} | {chunk['category']} "
-            f"| benzerlik {chunk['score']:.2f} | sıralama {chunk['adjusted_score']:.2f}]"
-        )
-        parts.append(header + "\n" + chunk["text"])
-
-    return "\n\n".join(parts)
+    return "\n\n".join(
+        format_source_header(i, chunk) + "\n" + chunk["text"] for i, chunk in enumerate(chunks, 1)
+    )
