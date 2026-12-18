@@ -1,278 +1,107 @@
-# HEALER V0.5
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/ee32386d-db1a-43c4-b429-b5be253e2c19" width="150" alt="HEALER character logo" />
+</p>
 
-**HEALER**, kişisel farkındalık, düzenli takip ve anlamlı öz-gözlem için geliştirilmiş bir kişisel yapay zekâ yardımcı ajanıdır.  
-Telegram tabanlı doğal konuşma arayüzünü, uzun dönem hafızayı, kitap destekli RAG altyapısını ve daha geniş bir kişisel yapay zekâ komuta sistemi olan **C-LOPAI** ile kurulan köprüyü bir araya getirir.
+# HEALER — From Conversational AI to Verifiable Document Retrieval
 
-Bu proje, her ajanının belirli bir sorumluluğa sahip olduğu daha büyük bir kişisel yapay zekâ ekosisteminin parçası olarak geliştirildi. HEALER’in rolü; kullanıcının düşüncelerini daha net görmesine yardımcı olmak, tekrar eden örüntüleri fark etmek, anlamlı notlar tutmak ve günlük konuşmaları yapılandırılmış kişisel içgörülere dönüştürmektir.
+> **Retrieving a source is not the same as grounding an answer in that source.**
 
-HEALER, genel amaçlı bir chatbot gibi davranmak yerine; bağlamı bilen, geçmişi dikkate alan, önemli örüntüleri hatırlayan ve sakin, dengeli, pratik bir dille yanıt veren odaklanmış bir kişisel destek ajanı olarak tasarlanmıştır.
+HEALER started as a personal conversational companion designed to help organize everyday thoughts, talk through daily challenges, and draw context from books without forcing every interaction into a rigid search query. Building its multi-model routing and RAG pipeline exposed a fundamental engineering gap—**a fluent response and a populated vector store do not prove that an answer actually came from a specific passage.**
 
----
+I later recovered the core retrieval pipeline as a self-contained, offline **Python + ChromaDB** educational prototype with a completely separate, shareable corpus, deterministic lexical embeddings, and page-level quotation tests.
 
-## HEALER Ne Yapar?
+## The Story: Why Fluent Answers Were Not Enough
 
-HEALER tek bir temel fikir üzerine kuruludur:
+### 1. Deployment Reality & Multi-Model Routing (April–May 2026)
 
-> Kişisel bir yapay zekâ yalnızca mesajlara cevap vermemeli.  
-> Bağlamı anlamalı, değişimi zaman içinde takip etmeli ve kullanıcının dağınık düşünceden daha net bir bakışa geçmesine yardımcı olmalı.
+Unlike my earlier prompt-driven agents, HEALER ran as a standalone Python service on a Linux VPS with `python-telegram-bot`, SQLite session persistence, ChromaDB, and role-specific Gemini models (classifier, formulator, responder).
 
-Mevcut V0.5 sürümünde HEALER şunları yapabilir:
+Getting the pipeline working in real conditions quickly separated **service health** from **pipeline correctness**:
 
-- Telegram üzerinden doğal bir konuşma akışıyla yanıt verir
-- Bir mesajın genel sohbet, not, profil sorusu, sistem/meta soru veya kaynak odaklı bir sorgu olup olmadığını ayırt eder
-- Yanıtlarını daha tutarlı ve kişisel hale getirmek için yapılandırılmış bir kullanıcı profili kullanır
-- Yerel kitap tabanlı bilgi havuzundan destekleyici bağlam alabilir
-- Konuşmalar sırasında aktif oturum hafızasını korur
-- Uzun dönem notları, oturumları, örüntüleri ve özetleri SQLite üzerinde saklar
-- Kullanıcıya dönük ve daha yapılandırılmış raporlar üretebilir
-- Daha geniş kişisel yapay zekâ sistemi içinde koordinasyon için C-LOPAI’ye bilgi aktarabilir
-- Hassas konular için temel güvenlik sınırları uygular
-- Kişisel düşünme/yorumlama süreçleri ile teknik veya sistem sorularını birbirinden ayırır
-- Basit bir motivasyon botu gibi davranmak yerine pratik çerçeveleme ve öz-gözlem üzerine odaklanır
+* **Environment & Contract Friction:** Migrating from Windows to Linux broke assumptions around virtual environments, `ChromaDB` / `NumPy 2.0` compatibility, `HTTPX` signatures, and removed Python 3.12 async APIs. Starting the service did not guarantee the message path worked.
+* **Routing Authority:** A low-cost classifier with narrow context initially held too much routing authority. Moving to a `confirmed_intent` decision in the formulator—and making document retrieval optional so everyday conversation was not forced into irrelevant citations—made the architecture cleaner, but raised a harder question: *how do you prove when a source was actually used?*
 
----
+### 2. Retrieved ≠ Grounded
 
-## Bu Proje Neden Var?
+The project's most important technical finding was a **provenance gap**. Four distinct events were being conflated:
 
-Çoğu yapay zekâ asistanı tepkiseldir. Sorulan şeye cevap verir, ardından daha derin sürekliliği unutmaya meyillidir.
+1. **Retrieved:** A candidate chunk came back from vector search.
+2. **Eligible / Ranked:** The chunk passed metadata filtering and reranking.
+3. **Presented:** The chunk was actually placed into the model's prompt context.
+4. **Grounded / Cited:** The final answer was verifiably supported by that exact passage.
 
-HEALER farklı bir yaklaşımı denemek için geliştirildi:  
-Konuşma, hafıza, yapılandırılmış öz-değerlendirme ve bilgi getirme sistemlerini birleştirerek kullanıcıyı zaman içinde destekleyebilen kişisel bir yapay zekâ.
+Because response-level source traces were not stored, asking *"which sources did you use?"* could trigger a fresh search or a model guess rather than inspecting the evidence behind the previous reply.
 
-Bu sistem profesyonel desteğin yerine geçmek veya tıbbi kararlar vermek için tasarlanmamıştır. Amacı daha çok özel bir düşünme partneri olmaktır: düşünceleri düzenlemeye, tekrar eden örüntüleri fark etmeye ve dağınık günlük deneyimleri daha anlaşılır, takip edilebilir ve uygulanabilir hale getirmeye yardımcı olan bir araç.
+<p align="center">
+  <img src="https://github.com/user-attachments/assets/481e81c7-e67a-4e2d-95f6-0ca895ad7d44" width="280" alt="Historical HEALER Telegram interaction showing book references" />
+</p>
+<p align="center">
+  <sub><em>Historical Telegram interaction (May 2026) — exploring source-aware conversation before rebuilding provenance as a verifiable offline contract.</em></sub>
+</p>
 
-HEALER’in uzun vadeli değeri şu bileşenlerin birleşiminden gelir:
+### 3. Honest Recovery: A Narrower, Inspectable RAG Core (Late 2026)
 
-- Kişisel bağlam
-- Sakin ve tutarlı yanıtlar
-- Yapılandırılmış hafıza
-- Seçilmiş okuma materyallerinden bilgi getirme
-- Düzenli raporlama
-- Daha geniş C-LOPAI ajan ağıyla entegrasyon
+Instead of redeploying the original messaging bot or carrying over historical application data, I recovered HEALER's document ingestion and retrieval mechanics as an **offline educational demonstrator** built on three newly created Turkish educational PDFs (*Ayın Evreleri*, *Gölge ve Tutulmalar*, *Su Döngüsü*).
 
----
-
-## Temel Mimari
-
-HEALER, bir VPS üzerinde çalışan Telegram botu olarak kuruludur ve modüler bir Python mimarisi kullanır.
-
-Yüksek seviyede mesaj akışı şu şekildedir:
+## Architecture Comparison
 
 ```text
-Telegram Mesajı
-    ↓
-Güvenlik Katmanı
-    ↓
-Intent Sınıflandırıcı
-    ↓
-Yansıtıcı Formülasyon
-    ↓
-Opsiyonel RAG Bilgi Getirme
-    ↓
-Yanıt Üretimi
-    ↓
-Oturum + Uzun Dönem Hafıza
-    ↓
-C-LOPAI Export / Arşiv
+[Historical Conversational Track · April–May 2026]
+Telegram ──> Classifier ──> Formulator (confirmed_intent) ──> Optional ChromaDB RAG ──> Responder ──> SQLite Session
+                                                              (provider embeddings; no response-level source trace)
+
+[Recovered Offline Educational Track · Late 2026]
+3 Educational PDFs + Manifest ──> Page Extraction & Stable Passage IDs ──> Local Lexical Embedding (1024D)
+                                                                                    │
+                                                                                    ▼
+Turkish CLI (Query / Chat) ──> Short Topic Context + Category Filter ──> Persistent ChromaDB
+                                                                                    │
+                                                                                    ▼
+                                                            Extractive Quotation + Title + Page + Passage ID + Score
 ```
 
-Bu katmanlı yapı sayesinde HEALER her mesajı aynı şekilde ele almaz.  
-Kısa bir not, kişisel bir düşünce paylaşımı, kaynak odaklı bir soru ve sistem düzeyinde bir teknik soru farklı biçimde işlenir.
+## What the Recovered Prototype Demonstrates
 
----
+* **Repeatable Ingestion:** Indexes three newly created Turkish educational PDFs into five page-addressed passages; re-running ingestion on the same corpus adds `0` new passages.
+* **Offline Reproducibility:** Uses a deterministic `1,024`-dimensional local lexical embedding (`tr-token-hash-v1`)—no external API keys or model calls required during the demo.
+* **Context-Aware Ranking & Explicit Filtering:** A follow-up question inherits short topic context, while an explicit `/kategori` filter switches the eligible source scope.
+* **Verifiable Extractive Attribution:** The chat interface quotes the eligible passage directly alongside its document title, page number, stable passage ID, and retrieval/ranking scores, separating empty indexes, weak evidence, and retrieval failures.
+* **Lifecycle Separation:** `/sifirla` clears short conversation context without touching the persistent vector index (`reset`).
 
-## Ana Bileşenler
+## Try the Local Demonstrator
 
-### Telegram Arayüzü
+Validated on **Python 3.12.10** (`ChromaDB 1.0.20`, `NumPy 1.26.4`, `pypdf 6.10.2`). From the recovered `portfolio-release` directory:
 
-HEALER kullanıcıyla Telegram üzerinden iletişim kurar.  
-Bu sayede deneyim günlük hayata yakın ve basit kalır: kullanıcı doğal şekilde yazabilir, kısa notlar gönderebilir, rapor isteyebilir veya ayrı bir panel açmadan devam eden bir konuşmayı sürdürebilir.
+```powershell
+py -3.12 -m venv .venv
+$python = '.\.venv\Scripts\python.exe'
+& $python -m pip install --only-binary=:all: -r requirements.txt
+& $python -m pip check
+& $python -X utf8 -m rag --index .runtime/l2-demo ingest
+& $python -X utf8 -m rag --index .runtime/l2-demo chat
+```
 
-### Kişisel Profil Katmanı
-
-HEALER, kullanıcının geçmişini, tekrar eden temalarını, tercih edilen tonu ve önemli sınırları anlamak için yapılandırılmış bir profil dosyası kullanır.
-
-Bu profil, sistemin genel ve yüzeysel cevaplar vermesini engeller.  
-HEALER, boş bir chatbot gibi yanıt vermek yerine kullanıcının gerçek geçmişi ve hedefleriyle daha uyumlu, bağlam farkındalığı yüksek cevaplar üretebilir.
-
-### RAG Bilgi Havuzu
-
-HEALER; psikoloji, kişisel gelişim, dikkat, duygu düzenleme ve öz-gözlem alanlarında seçilmiş kitaplardan oluşan yerel bir bilgi getirme sistemi içerir.
-
-Kitaplar parçalara ayrılarak yerel bir ChromaDB vektör veritabanında saklanır.  
-Gerekli olduğunda HEALER, ilgili bağlamı getirerek yanıtlarını destekleyebilir.
-
-Buradaki amaç kitapları mekanik şekilde alıntılamak değildir. Asıl amaç, kaliteli okuma materyallerinin asistanın akıl yürütmesini arka planda güçlendirmesidir.
-
-### Oturum Hafızası
-
-HEALER aktif konuşmaları takip eder ve ilgili oturum verilerini saklar.  
-Bu sayede konuşmalar kopuk ve parçalı değil, daha devamlı hissedilir.
-
-Sistem, son konuşma akışını hatırlayabilir, mevcut mesajları önceki bağlama bağlayabilir ve her mesajı tamamen izole şekilde ele almaktan kaçınır.
-
-### Uzun Dönem Hafıza
-
-Önemli notlar, oturum özetleri, tekrar eden örüntüler ve yapılandırılmış gözlemler SQLite üzerinde saklanır.
-
-Bu yapı HEALER’e uzun dönem takip için temel sağlar.  
-Zaman içinde asistan daha yararlı hale gelebilir; çünkü yalnızca mevcut mesaja yanıt vermekle kalmaz, tekrar eden örüntüleri de gözlemlemeye başlar.
-
-### Raporlar
-
-HEALER, saklanan verilerden raporlar üretebilir.  
-Bu raporlar, yakın dönemdeki örüntüleri, anlamlı notları ve genel yönelimi daha yapılandırılmış biçimde özetlemek için tasarlanmıştır.
-
-Amaç, kişisel ilerlemeyi uzun sohbet geçmişinin içinde kaybolmaktan çıkarıp daha kolay gözden geçirilebilir hale getirmektir.
-
----
-
-## C-LOPAI Köprüsü
-
-HEALER aynı zamanda daha geniş kişisel yapay zekâ ekosisteminin ana koordinasyon ajanı olan **C-LOPAI** ile bağlantılıdır.
-
-C-LOPAI merkezi komuta ve arşiv katmanı gibi çalışır.  
-HEALER’in görevi yalnızca kullanıcıya yanıt vermek değil, aynı zamanda C-LOPAI’nin daha geniş koordinasyon için kullanabileceği yapılandırılmış özetler üretmektir.
-
-Bu köprü dosya tabanlı export ve arşiv güncellemeleriyle çalışır.  
-HEALER haftalık veya yapılandırılmış özetler hazırlayabilir ve bunları C-LOPAI’nin okuyabileceği ortak bir hafıza alanına yazabilir.
-
-Bu yapı basit ama güçlü bir mimari oluşturur:
+Run through the educational walkthrough inside the CLI:
 
 ```text
-HEALER
-  → kişisel düşünme ve gözlem süreçlerini takip eder, özetler
-
-C-LOPAI
-  → HEALER özetlerini okur
-  → önemli bağlamı arşivler
-  → daha geniş ajan sistemiyle koordinasyon kurar
+Ayın evreleri yörüngede nasıl değişir?
+Peki döngü neden tekrar eder?
+/kategori ekoloji
+Peki döngü neden tekrar eder?
+/sifirla
+/cikis
 ```
 
-Bu köprü, projenin en önemli parçalarından biridir. Çünkü HEALER’i tek başına çalışan bir bottan çıkarıp daha büyük bir kişisel yapay zekâ işletim sisteminin bileşenlerinden biri haline getirir.
+**What you will observe:**
+1. The first question retrieves ***Ayın Evreleri*, page 1**.
+2. The ambiguous follow-up (*"Peki döngü neden tekrar eder?"*) uses the active astronomy topic to retrieve ***Ayın Evreleri*, page 2**.
+3. Applying `/kategori ekoloji` and asking the exact same follow-up switches the eligible source to ***Su Döngüsü*, page 2**.
+4. `/sifirla` clears the conversation topic and filters without wiping the index.
 
----
+*(Final recovery recorded **24 passing combined automated tests**—covering duplicate filenames, changed/repeated indexing, retry after injected batch-write failure, quotation alignment against both ChromaDB and the source PDF page, contextual ranking, filter exclusion, and session isolation.)*
 
-## Ana Komutlar
+## Scope, Limitations & My Role
 
-HEALER doğrudan etkileşim için çeşitli Telegram komutları içerir:
-
-| Komut | Amaç |
-|---|---|
-| `/start` | Botu başlatır ve kullanıcı bağlamını yükler |
-| `/end` | Aktif oturumu kapatır ve özet kaydeder |
-| `/rapor` | Yakın dönem kullanıcı raporu üretir |
-| `/klinik_rapor` | Daha yapılandırılmış bir rapor üretir |
-| `/clopai` | C-LOPAI için yapılandırılmış bilgi export eder |
-| `/profil` | Profil tabanlı özet gösterir |
-| `/not` | Doğrudan not kaydeder |
-
-Bu komutlar sistemi pratik tutmak için tasarlanmıştır.  
-Kullanıcı ister doğal şekilde konuşabilir, ister daha yapılandırılmış bir işlem için açık komut kullanabilir.
-
----
-
-## Mevcut Sürüm: V0.5
-
-V0.5, HEALER’in çekirdek zekâ katmanının ilk sağlam sürümünü temsil eder.
-
-Bu aşamada projede şunlar bulunmaktadır:
-
-- Telegram bot entegrasyonu
-- Modüler Python backend
-- Gemini tabanlı model yönlendirme
-- Intent sınıflandırma
-- Yansıtıcı formülasyon katmanı
-- Yanıt üretim katmanı
-- Yerel RAG entegrasyonu
-- ChromaDB vektör veritabanı
-- SQLite hafıza
-- Oturum takibi
-- Uzun dönem notlar
-- Rapor üretimi
-- C-LOPAI export köprüsü
-- Temel güvenlik sınırları
-- Profil farkındalığı olan yanıtlar
-
-V0.5 nihai ürün değildir.  
-Ancak güçlü bir çalışma temelidir: sistemin basit bir bottan çıkıp gerçek bir kişisel yapay zekâ modülüne dönüşmeye başladığı noktadır.
-
----
-
-## Tasarım İlkeleri
-
-HEALER birkaç temel ilke üzerine tasarlanmıştır:
-
-### 1. Genel Tavsiyeden Çok Bağlam
-
-Sistem, onu kullanan kişiyi anlamalıdır.  
-Genel tavsiye üretmek kolaydır; kişisel fayda ise bağlamdan doğar.
-
-### 2. Sakin, Net ve Dengeli Ton
-
-HEALER abartılı tepki vermemeli, dramatize etmemeli veya boş motivasyon üretmemelidir.  
-Tonu sakin, pratik ve dengeli olmalıdır.
-
-### 3. Hafıza Önemlidir
-
-Kişisel bir yapay zekâ, değişimi zaman içinde takip edebildiğinde daha değerli hale gelir.  
-HEALER’de hafıza sonradan eklenen bir detay değil, temel özelliklerden biridir.
-
-### 4. Bilgi Desteklemeli, Baskın Gelmemeli
-
-RAG sistemi, yanıtları seçilmiş bilgi kaynaklarıyla güçlendirmek için vardır.  
-Asistanı kuru bir ders kitabı gibi konuşturmamalıdır.
-
-### 5. İnsan Kontrolü Önceliklidir
-
-HEALER bir destek aracıdır.  
-Kullanıcının daha net düşünmesine, organize olmasına ve daha bilinçli hareket etmesine yardımcı olurken önemli kararları insan kontrolünde bırakmalıdır.
-
----
-
-## Teknoloji Yığını
-
-| Katman | Teknoloji |
-|---|---|
-| Arayüz | Telegram Bot |
-| Backend | Python |
-| LLM Sağlayıcısı | Google Gemini |
-| Vektör Veritabanı | ChromaDB |
-| Uzun Dönem Depolama | SQLite |
-| Bilgi Getirme Yöntemi | Retrieval-Augmented Generation |
-| Dağıtım | Linux VPS |
-| Entegrasyon | Dosya tabanlı C-LOPAI köprüsü |
-
----
-
-## Proje Durumu
-
-HEALER V0.5, arkasında gerçek bir mimari bulunan çalışan bir kişisel yapay zekâ destek modülüdür.
-
-Şu anda şunları yapabilir:
-
-- bağlam farkındalığı olan konuşmalar yürütebilir,
-- kişisel profil kullanabilir,
-- destekleyici bilgiyi yerel bilgi havuzundan getirebilir,
-- notları ve oturumları kaydedebilir,
-- raporlar üretebilir,
-- C-LOPAI ile yapılandırılmış bilgi paylaşabilir.
-
-Proje bilinçli şekilde adım adım geliştirilmektedir. Öncelik; kararlılık, mahremiyet ve dikkatli iterasyondur.
-
----
-
-## Son Not
-
-HEALER, daha kişisel bir yapay zekâ asistanı oluşturma denemesidir.
-
-Genel amaçlı bir chatbot değildir.  
-Basit bir günlük uygulaması değildir.  
-Yalnızca bir LLM sarmalayıcısı değildir.
-
-HEALER; konuşma, hafıza, seçilmiş bilgi kaynakları ve sistem düzeyinde koordinasyonu birleştiren odaklı bir ajandır.
-
-V0.5, temelin artık yerli yerine oturduğu noktayı temsil eder:  
-HEALER dinleyebilir, yansıtabilir, hatırlayabilir, özetleyebilir ve daha geniş C-LOPAI ekosistemiyle iletişim kurabilir.
-
-Projenin özü budur.
+* **Educational demonstrator, not a clinical or advisory service:** This repository is a technical RAG and source-attribution prototype using synthetic educational PDFs. It is not a medical, psychological, or professional advisory tool, and it does not fine-tune or train any language model.
+* **Lexical vs. neural trade-off:** `tr-token-hash-v1` prioritizes deterministic offline reproducibility over broad semantic paraphrase matching, and the chat path is intentionally extractive rather than generative.
+* **AI-assisted engineering:** I defined the interaction goals, diagnosed deployment and routing issues, directed AI coding tools across implementation and recovery, and manually verified the final offline workflow.
